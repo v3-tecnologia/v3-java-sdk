@@ -10,7 +10,7 @@
         <version>1.0.0</version>
     </parent>
 
-    <artifactId>OrdersConsole.DirectClient</artifactId>
+    <artifactId>orders-console-direct-client</artifactId>
     <packaging>jar</packaging>
     <name>Orders Console - Direct Client</name>
     <description>Example console application using direct SDK client instantiation</description>

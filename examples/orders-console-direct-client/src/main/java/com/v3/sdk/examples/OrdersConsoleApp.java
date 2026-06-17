@@ -26,7 +26,6 @@ public class OrdersConsoleApp {
             System.exit(1);
         }
 
-        // Simple client creation - all auth details handled internally
         OrdersClient ordersClient = OrdersClientFactory.create(
             clientId,
             clientSecret,

@@ -114,7 +114,7 @@ mvn clean package
 mvn clean package -pl core
 
 # Run examples
-mvn -pl examples/OrdersConsole.DirectClient exec:java
+mvn -pl examples/orders-console-direct-client exec:java
 ```
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for comprehensive development guide.
@@ -130,7 +130,7 @@ v3-java-sdk/
 ├── api-management/           # Management API client
 ├── api-media/                # Media API client
 ├── examples/
-│   └── OrdersConsole.DirectClient/    # Direct client example
+│   └── orders-console-direct-client/    # Direct client example
 ├── docs/
 │   ├── ARCHITECTURE.md       # Detailed architecture
 │   ├── GUIDE.md              # Usage guide

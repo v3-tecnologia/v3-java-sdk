@@ -34,7 +34,7 @@ v3-java-sdk/
 ├── api-management/           # Management API (scaffold)
 ├── api-media/                # Media API (scaffold)
 ├── examples/
-│   └── OrdersConsole.DirectClient/    # Direct usage example
+│   └── orders-console-direct-client/    # Direct usage example
 ├── docs/
 │   ├── ARCHITECTURE.md       # Detailed architecture
 │   ├── GUIDE.md              # API usage guide
@@ -66,9 +66,8 @@ mvn clean package -DskipTests
 ```bash
 export V3_CLIENT_ID=your_client_id
 export V3_CLIENT_SECRET=your_client_secret
-export V3_API_BASE_URL=https://api.v3.io
 
-mvn -pl examples/OrdersConsole.DirectClient clean compile exec:java
+mvn -pl examples/orders-console-direct-client clean compile exec:java
 ```
 
 ## Coding Guidelines
