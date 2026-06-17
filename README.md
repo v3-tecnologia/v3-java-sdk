@@ -80,22 +80,13 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed design documentati
 
 ### Quick References
 - **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - Common code patterns (cheat sheet)
-- **[DOCUMENTATION_GUIDE.md](DOCUMENTATION_GUIDE.md)** - Navigation guide for all docs
-- **[VERSION_OVERVIEW.md](VERSION_OVERVIEW.md)** - Version history and comparison
 
 ### Getting Started
 - **[docs/GUIDE.md](docs/GUIDE.md)** - Comprehensive usage guide with examples
-- **[BEST_PRACTICES.md](BEST_PRACTICES.md)** - Recommended patterns and best practices
 
 ### Extension & Development  
 - **[docs/ADDING_COMMANDS.md](docs/ADDING_COMMANDS.md)** - Create new command types
-- **[docs/IMPLEMENTING_APIS.md](docs/IMPLEMENTING_APIS.md)** - Create new API clients
 - **[DEVELOPMENT.md](DEVELOPMENT.md)** - Build and development setup
-
-### Version Info
-- **[SIMPLIFICATION_v1.1.1.md](SIMPLIFICATION_v1.1.1.md)** - Auth simplification details
-- **[REFACTORING_LOG.md](REFACTORING_LOG.md)** - v1.0→v1.1 detailed changelog
-- **[BEFORE_AFTER.md](BEFORE_AFTER.md)** - Visual code comparison
 
 ## Development
 
