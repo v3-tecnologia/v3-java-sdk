@@ -145,20 +145,19 @@ Example:
 ```java
 @Test
 public void testCreateOrder() {
-    // Mock auth service
-    AuthenticationService mockAuth = mock(AuthenticationService.class);
-    when(mockAuth.getAccessToken())
-        .thenReturn(Result.success("test-token"));
-    
-    OrdersClient client = new DefaultOrdersClient(
-        "http://localhost:8080", mockAuth);
-    
+    V3Client client = V3ClientFactory.create(
+        "test-tenant",
+        "test-secret",
+        V3Environment.DEVELOPMENT
+    );
+
+    Device device = Device.of(client, "dev-001");
+
     Order order = new Order.Builder()
-        .deviceId("dev-001")
-        .command("reboot")
+        .command(new RebootCommand.Builder().delay(5).build())
         .build();
-    
-    Result<OrderResponse> result = client.createOrder(order);
+
+    Result<OrderResponse> result = device.orders().apply(order);
     assertTrue(result.isSuccess());
 }
 ```
@@ -183,7 +182,7 @@ AuthenticationService mockAuth = mock(AuthenticationService.class);
 when(mockAuth.getAccessToken())
     .thenReturn(Result.success("mock-token"));
 
-OrdersClient client = new DefaultOrdersClient(baseUrl, mockAuth);
+HttpApplyClient client = new HttpApplyClient(baseUrl, mockAuth);
 ```
 
 ### Mock HTTP Client
@@ -203,7 +202,7 @@ when(factory.createClient()).thenReturn(mockHttp);
 
 AuthenticationService auth = new OAuth2AuthenticationService(
     "id", "secret", "http://token", factory);
-OrdersClient client = new DefaultOrdersClient(baseUrl, auth, factory);
+HttpApplyClient client = new HttpApplyClient(baseUrl, auth, factory);
 ```
 
 ## Integration Testing
@@ -215,7 +214,7 @@ For integration tests that need actual HTTP communication, use a test server:
 ```java
 public class OrdersClientIntegrationTest {
     private static final int PORT = 8888;
-    private OrdersClient client;
+    private V3Client client;
     
     @BeforeClass
     public static void startServer() {
@@ -224,22 +223,23 @@ public class OrdersClientIntegrationTest {
     
     @Before
     public void setup() {
-        AuthenticationService auth = new OAuth2AuthenticationService(
-            "test-id", "test-secret", 
-            "http://localhost:" + PORT + "/oauth2/token");
-        client = new OrdersClientFactory(
-            "http://localhost:" + PORT, auth).createClient();
+        client = V3ClientFactory.create(
+            "test-tenant",
+            "test-secret",
+            V3Environment.DEVELOPMENT
+        );
     }
     
     @Test
     public void testEndToEnd() {
         // Test against real server
+        Device device = Device.of(client, "integration-test");
+
         Order order = new Order.Builder()
-            .deviceId("integration-test")
-            .command("test")
+            .command(new RebootCommand.Builder().delay(1).build())
             .build();
-        
-        Result<OrderResponse> result = client.createOrder(order);
+
+        Result<OrderResponse> result = device.orders().apply(order);
         assertTrue(result.isSuccess());
     }
 }
@@ -254,8 +254,7 @@ public class TestDataBuilder {
     public static Order.Builder orderBuilder() {
         return new Order.Builder()
             .id("test-order-" + UUID.randomUUID())
-            .deviceId("test-device")
-            .command("test-command")
+            .command(new RebootCommand.Builder().delay(1).build())
             .status("pending");
     }
     

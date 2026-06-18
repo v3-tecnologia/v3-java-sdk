@@ -12,27 +12,12 @@
 
 ## Installation
 
-Add the modules you need to your `pom.xml`:
+Add the public SDK artifact to your `pom.xml`:
 
 ```xml
-<!-- For Orders API -->
 <dependency>
-    <groupId>com.v3.sdk</groupId>
-    <artifactId>v3-sdk-api-orders</artifactId>
-    <version>1.0.0</version>
-</dependency>
-
-<!-- If you need direct authentication control -->
-<dependency>
-    <groupId>com.v3.sdk</groupId>
-    <artifactId>v3-sdk-auth</artifactId>
-    <version>1.0.0</version>
-</dependency>
-
-<!-- If you need custom HTTP implementations -->
-<dependency>
-    <groupId>com.v3.sdk</groupId>
-    <artifactId>v3-sdk-http</artifactId>
+    <groupId>br.com.v3.sdk</groupId>
+    <artifactId>v3-java-sdk</artifactId>
     <version>1.0.0</version>
 </dependency>
 ```
@@ -42,38 +27,39 @@ Add the modules you need to your `pom.xml`:
 ### Setup: Create Your Client
 
 ```java
-import com.v3.sdk.api.orders.OrdersClientFactory;
-import com.v3.sdk.core.V3Environment;
+import br.com.v3.sdk.api.device.Device;
+import br.com.v3.sdk.core.V3ClientFactory;
+import br.com.v3.sdk.core.V3Environment;
 
-String clientId = System.getenv("V3_CLIENT_ID");
-String clientSecret = System.getenv("V3_CLIENT_SECRET");
+String tenant = System.getenv("V3_TENANT");         // e.g., "acme"
+String secret = System.getenv("V3_SECRET");
 
 // That's it! All auth and network details are handled internally
-var ordersClient = OrdersClientFactory.create(
-    clientId,
-    clientSecret,
-    V3Environment.PRODUCTION);  // or STAGING, DEVELOPMENT
+var client = V3ClientFactory.create(
+    tenant,
+    secret,
+    V3Environment.PRODUCTION);  // or SANDBOX, DEVELOPMENT
 ```
 
-No need to manually create authentication services, configure token endpoints, or manage base URLs. The `OrdersClientFactory.create()` method handles all that internally, making your code simpler and more maintainable.
+No need to manually create authentication services, configure token endpoints, or manage base URLs. The `V3ClientFactory.create()` method handles all that internally, making your code simpler and more maintainable.
 
 ## Creating Clients
 
 ### Simple Direct Client
 
 ```java
-var ordersClient = OrdersClientFactory.create(
-    clientId,
-    clientSecret,
+var client = V3ClientFactory.create(
+    tenant,
+    secret,
     V3Environment.PRODUCTION);
 ```
 
 ### With Custom Timeout
 
 ```java
-var ordersClient = OrdersClientFactory.create(
-    clientId,
-    clientSecret,
+var client = V3ClientFactory.create(
+    tenant,
+    secret,
     V3Environment.PRODUCTION,
     60);  // 60 second timeout (default: 30)
 ```
@@ -85,14 +71,14 @@ var ordersClient = OrdersClientFactory.create(
 public class V3Configuration {
     
     @Bean
-    public OrdersClient ordersClient(
-            @Value("${v3.client-id}") String clientId,
-            @Value("${v3.client-secret}") String clientSecret,
+    public V3Client client(
+            @Value("${v3.tenant}") String tenant,
+            @Value("${v3.secret}") String secret,
             @Value("${v3.environment:PRODUCTION}") String environment) {
         
-        return OrdersClientFactory.create(
-            clientId,
-            clientSecret,
+        return V3ClientFactory.create(
+            tenant,
+            secret,
             V3Environment.valueOf(environment));
     }
 }
@@ -103,19 +89,20 @@ Use it in your service:
 ```java
 @Service
 public class OrderService {
-    private final OrdersClient ordersClient;
+    private final V3Client client;
     
-    public OrderService(OrdersClient ordersClient) {
-        this.ordersClient = ordersClient;
+    public OrderService(V3Client client) {
+        this.client = client;
     }
     
-    public void createOrder(String deviceId, String command) {
+    public void createOrder(String deviceId) {
+        Device device = Device.of(client, deviceId);
+
         var order = new Order.Builder()
-            .deviceId(deviceId)
-            .command(command)
+            .command(new RebootCommand.Builder().delay(10).build())
             .build();
-        
-        ordersClient.createOrder(order)
+
+        device.orders().apply(order)
             .match(
                 response -> logger.info("Created: " + response.getId()),
                 error -> logger.error("Failed: " + error),
@@ -132,7 +119,8 @@ All API methods return `Result<T>`. The Result type has three cases:
 ### Pattern Matching (Recommended)
 
 ```java
-Result<Order> result = ordersClient.getOrder(orderId);
+Device device = Device.of(client, "device-001");
+Result<Order> result = device.orders().get(orderId);
 
 result.match(
     order -> {
@@ -156,7 +144,7 @@ result.match(
 ### Checking Success/Failure
 
 ```java
-Result<Order> result = ordersClient.getOrder(orderId);
+Result<Order> result = device.orders().get(orderId);
 
 if (result.isSuccess()) {
     Order order = ((Result.Success<Order>) result).getValue();
@@ -167,7 +155,7 @@ if (result.isSuccess()) {
 ### Using getOrElse
 
 ```java
-Order order = ordersClient.getOrder(orderId)
+Order order = device.orders().get(orderId)
     .getOrElse(new Order.Builder().build());
 // Returns default if failure
 ```
@@ -175,14 +163,18 @@ Order order = ordersClient.getOrder(orderId)
 ### Chaining Operations (flatMap)
 
 ```java
-ordersClient.getOrder(orderId)
+device.orders().get(orderId)
     .flatMap(order -> {
-        order.setStatus("processing");
-        return ordersClient.updateOrder(orderId, order);
+        var updatedOrder = new Order.Builder()
+            .id(order.getId())
+            .status("processing")
+            .deviceId(order.getDeviceId())
+            .command(order.getCommand())
+            .build();
+        return device.orders().update(orderId, updatedOrder);
     })
     .flatMap(response -> {
-        var updatedOrder = new Order.Builder().id(response.getId()).build();
-        return ordersClient.getOrder(response.getId());
+        return device.orders().get(response.getId());
     })
     .match(
         finalOrder -> System.out.println("Success: " + finalOrder),
@@ -194,7 +186,7 @@ ordersClient.getOrder(orderId)
 ### Mapping Results
 
 ```java
-Result<String> orderIds = ordersClient.getOrder(orderId)
+Result<String> orderIds = device.orders().get(orderId)
     .map(order -> order.getId());
 
 orderIds.match(
@@ -215,11 +207,12 @@ var rebootCmd = new RebootCommand.Builder()
     .build();
 
 var order = new Order.Builder()
-    .deviceId("device-001")
     .command(rebootCmd)
     .build();
 
-ordersClient.create(order)
+Device device = Device.of(client, "device-001");
+
+device.orders().apply(order)
     .match(
         response -> System.out.println("Created: " + response.getId()),
         error -> System.err.println("Error: " + error),
@@ -254,34 +247,21 @@ var videoCmd = new RequestVideoCommand();
 
 ### Generic API Methods
 
-All clients use the same generic methods for consistency:
+Public Device operations keep client API single and fluent:
 
 ```java
-// Create
-ordersClient.create(order);
-managementClient.create(device);
-mediaClient.create(mediaFile);
+Device device = Device.of(client, "device-001");
 
-// Retrieve
-ordersClient.get(orderId);
-managementClient.get(deviceId);
-mediaClient.get(mediaId);
-
-// Update
-ordersClient.update(orderId, order);
-managementClient.update(deviceId, device);
-mediaClient.update(mediaId, mediaFile);
-
-// Delete
-ordersClient.delete(orderId);
-managementClient.delete(deviceId);
-mediaClient.delete(mediaId);
+device.orders().apply(order);
+device.orders().get(orderId);
+device.orders().update(orderId, updatedOrder);
+device.orders().delete(orderId);
 ```
 
 ### Get Order
 
 ```java
-ordersClient.get(orderId)
+device.orders().get(orderId)
     .match(
         order -> {
             System.out.println("Order ID: " + order.getId());
@@ -303,7 +283,7 @@ var updatedOrder = new Order.Builder()
     .command(new RebootCommand.Builder().delay(20).build())
     .build();
 
-ordersClient.update(orderId, updatedOrder)
+device.orders().update(orderId, updatedOrder)
     .match(
         response -> System.out.println("Updated: " + response.getId()),
         error -> System.err.println("Error: " + error),
@@ -314,7 +294,7 @@ ordersClient.update(orderId, updatedOrder)
 ### Delete Order
 
 ```java
-ordersClient.delete(orderId)
+device.orders().delete(orderId)
     .match(
         response -> System.out.println("Deleted: " + response.getId()),
         error -> System.err.println("Error: " + error),
@@ -329,7 +309,7 @@ ordersClient.delete(orderId)
 Validation failures return specific error messages:
 
 ```java
-Result<Order> result = ordersClient.createOrder(invalidOrder);
+Result<OrderResponse> result = device.orders().apply(invalidOrder);
 
 result.match(
     order -> {},
@@ -349,7 +329,7 @@ Network failures (timeouts, connection refused) return Failure:
 
 ```java
 try {
-    ordersClient.getOrder(id)
+    device.orders().get(id)
         .match(
             order -> handleOrder(order),
             error -> System.err.println("Network error: " + error),
@@ -365,20 +345,20 @@ try {
 
 ```java
 // Retry on transient failure
-Result<Order> result = ordersClient.getOrder(id);
+Result<Order> result = device.orders().get(id);
 if (result.isFailure()) {
-    result = ordersClient.getOrder(id); // Retry
+    result = device.orders().get(id); // Retry
 }
 
 // Fall back to default
-Order order = ordersClient.getOrder(id)
+Order order = device.orders().get(id)
     .getOrElse(new Order.Builder().build());
 
 // Chain recovery
-ordersClient.getOrder(primaryId)
+device.orders().get(primaryId)
     .flatMap(order -> {
         if (order == null) {
-            return ordersClient.getOrder(fallbackId);
+            return device.orders().get(fallbackId);
         }
         return Result.success(order);
     })
@@ -391,7 +371,7 @@ ordersClient.getOrder(primaryId)
 
 ```java
 CompletableFuture.supplyAsync(() -> 
-    ordersClient.getOrder(id)
+    device.orders().get(id)
 ).thenAccept(result -> 
     result.match(
         this::processOrder,
@@ -404,21 +384,31 @@ CompletableFuture.supplyAsync(() ->
 ### With Reactor (Spring WebFlux)
 
 ```java
-Mono.fromSupplier(() -> ordersClient.getOrder(id))
-    .flatMap(result -> 
-        result.isSuccess() 
-            ? Mono.just(((Result.Success<Order>) result).getValue())
-            : Mono.error(new RuntimeException("Failed"))
-    )
+Mono.defer(() -> Mono.fromFuture(
+    device.orders().get(id).toCompletableFuture()
+    ))
     .subscribe(order -> logger.info("Got: " + order));
+```
+
+`Result<T>` is synchronous by design. Use `toCompletableFuture()` to bridge into reactive APIs.
+
+### With RxJava
+
+```java
+Single.fromFuture(device.orders().get(id).toCompletableFuture())
+    .subscribe(
+        order -> logger.info("Got: " + order.getId()),
+        error -> logger.error("Failed", error)
+    );
 ```
 
 ### Batch Operations
 
 ```java
 List<String> orderIds = /* ... */;
+Device device = Device.of(client, "device-001");
 List<Order> orders = orderIds.stream()
-    .map(ordersClient::getOrder)
+    .map(id -> device.orders().get(id))
     .filter(Result::isSuccess)
     .map(result -> ((Result.Success<Order>) result).getValue())
     .collect(Collectors.toList());
@@ -428,7 +418,7 @@ List<Order> orders = orderIds.stream()
 
 ```java
 try {
-    ordersClient.createOrder(order)
+    device.orders().apply(order)
         .match(
             response -> handleSuccess(response),
             error -> {
@@ -447,23 +437,17 @@ try {
 ## Configuration via Environment Variables
 
 ```bash
-export V3_CLIENT_ID=your_client_id
-export V3_CLIENT_SECRET=your_client_secret
-export V3_API_BASE_URL=https://api.v3.io
-export V3_TOKEN_ENDPOINT=https://api.v3.io/oauth2/token
+export V3_TENANT=your_tenant
+export V3_SECRET=your_secret
+export V3_ENVIRONMENT=PRODUCTION
 ```
 
 ```java
-var authService = new OAuth2AuthenticationService(
-    System.getenv("V3_CLIENT_ID"),
-    System.getenv("V3_CLIENT_SECRET"),
-    System.getenv("V3_TOKEN_ENDPOINT")
+var client = V3ClientFactory.create(
+    System.getenv("V3_TENANT"),
+    System.getenv("V3_SECRET"),
+    V3Environment.fromString(System.getenv("V3_ENVIRONMENT"))
 );
-
-var client = new OrdersClientFactory(
-    System.getenv("V3_API_BASE_URL"),
-    authService
-).createClient();
 ```
 
 ## Logging

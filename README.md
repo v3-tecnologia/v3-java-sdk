@@ -2,17 +2,18 @@
 
 A fluent, modular Java SDK for the V3 API with minimal external dependencies and excellent integration with modern Java frameworks.
 
+> **Note**: Client creation now requires tenant name. See [TENANT_AWARE_CONFIGURATION.md](docs/TENANT_AWARE_CONFIGURATION.md) for details on how URLs are built dynamically based on your tenant.
+
 ## Features
 
 - **Fluent API**: Chainable, type-safe builders for constructing requests
 - **Result Pattern**: Type-safe error handling without exception-based control flow
 - **Modular Design**: Separate modules for core, auth, HTTP, and specific APIs
 - **Minimal Dependencies**: Only Jackson for JSON (no Spring, no Guava, no other frameworks)
-- **Java 8+ Compatible**: Compiled for Java 8, tested on Java 11+
+- **Java 11+ Compatible**: Uses Java 11 HttpClient and modern Java APIs
 - **Easy Integration**: Simple to use with Spring WebFlux, Micronaut, Quarkus, or standalone
 - **Extensible**: Custom HTTP clients and authentication strategies can be plugged in
-
-> **New in v1.1.1**: Simplified authentication! Just 3 lines to create a client with `OrdersClientFactory.create()`. [See what changed](SIMPLIFICATION_v1.1.1.md).
+- **Tenant-Aware**: Dynamically builds URLs based on environment (PRODUCTION, SANDBOX, DEVELOPMENT) and tenant
 
 ## Quick Start
 
@@ -22,8 +23,8 @@ Add to your `pom.xml`:
 
 ```xml
 <dependency>
-    <groupId>com.v3.sdk</groupId>
-    <artifactId>v3-sdk-api-orders</artifactId>
+    <groupId>br.com.v3.sdk</groupId>
+    <artifactId>v3-java-sdk</artifactId>
     <version>1.0.0</version>
 </dependency>
 ```
@@ -31,33 +32,35 @@ Add to your `pom.xml`:
 ### Basic Usage
 
 ```java
-import com.v3.sdk.api.orders.OrdersClientFactory;
-import com.v3.sdk.api.orders.models.Order;
-import com.v3.sdk.api.orders.commands.RebootCommand;
-import com.v3.sdk.core.V3Environment;
+import br.com.v3.sdk.api.device.Device;
+import br.com.v3.sdk.api.orders.models.Order;
+import br.com.v3.sdk.api.orders.commands.RebootCommand;
+import br.com.v3.sdk.core.V3ClientFactory;
+import br.com.v3.sdk.core.V3Environment;
 
-// SClient creation
-String clientId = System.getenv("V3_CLIENT_ID");
-String clientSecret = System.getenv("V3_CLIENT_SECRET");
+// Simple client creation - auth is handled internally
+String tenant = System.getenv("V3_TENANT");         // e.g., "acme"
+String secret = System.getenv("V3_SECRET");
 
-var ordersClient = OrdersClientFactory.create(
-    clientId,
-    clientSecret,
-    V3Environment.PRODUCTION);  // or STAGING, DEVELOPMENT
+var client = V3ClientFactory.create(
+    tenant,
+    secret,
+    V3Environment.PRODUCTION);  // or SANDBOX, DEVELOPMENT
 
-// Create typed command (not generic strings!)
+// Create typed command
 var rebootCmd = new RebootCommand.Builder()
     .delay(10)
     .build();
 
-// Use fluent API with typed Order
+Device device = Device.of(client, "device-001");
+
+// Use fluent public API with typed Order
 var order = new Order.Builder()
-    .deviceId("device-001")
     .command(rebootCmd)  // Type-safe Command, not string payload!
     .build();
 
-// Handle results with pattern matching using generic API
-ordersClient.create(order)  // create() is generic across all APIs
+// Handle results with pattern matching
+device.orders().apply(order)
     .match(
         response -> System.out.println("Created: " + response.getId()),
         error -> System.err.println("Error: " + error),
@@ -72,6 +75,7 @@ The SDK is organized into layers:
 - **Core** (`v3-sdk-core`): Result<T> pattern, base configurations
 - **HTTP** (`v3-sdk-http`): HTTP abstractions, Java 11 HttpClient implementation
 - **Auth** (`v3-sdk-auth`): OAuth2 client credentials flow
+- **Public SDK** (`v3-java-sdk`): Entity-first public API (Device, Driver, Fleet, Team)
 - **APIs** (`v3-sdk-api-*`): Domain-specific clients (Orders, Management, Media)
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed design documentation.
@@ -92,7 +96,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed design documentati
 
 ### Prerequisites
 
-- Java 11+ (compatible with Java 8 runtime)
+- Java 11+
 - Maven 3.6+
 - Git
 
@@ -114,7 +118,7 @@ mvn clean package
 mvn clean package -pl core
 
 # Run examples
-mvn -pl examples/orders-console-direct-client exec:java
+mvn -pl examples/orders-example exec:java
 ```
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for comprehensive development guide.
@@ -129,8 +133,9 @@ v3-java-sdk/
 ├── api-orders/               # Orders API client
 ├── api-management/           # Management API client
 ├── api-media/                # Media API client
+├── api-public/               # Public entity-first SDK module (v3-java-sdk artifact)
 ├── examples/
-│   └── orders-console-direct-client/    # Direct client example
+│   └── orders-example/       # Direct client example
 ├── docs/
 │   ├── ARCHITECTURE.md       # Detailed architecture
 │   ├── GUIDE.md              # Usage guide
@@ -150,10 +155,7 @@ var rebootCmd = new RebootCommand.Builder().delay(10).build();
 var audioCmd = new ConfigAudioCommand.Builder().enabled(true).globalVolume(75).build();
 var wifiCmd = new AddWifiCommand.Builder().ssid("MyNet").password("pwd").build();
 
-var order = new Order.Builder()
-    .deviceId("dev-001")
-    .command(rebootCmd)  // Type-safe!
-    .build();
+var order = new Order.Builder().command(rebootCmd).build();
 ```
 
 Benefits of typed commands:
@@ -162,28 +164,22 @@ Benefits of typed commands:
 - **Error Prevention**: Impossible to pass invalid configuration
 - **Better IDE Support**: Full IntelliSense and refactoring
 
-### Generic ClientApi Interface
+### Unified public API
 
-All API clients implement the unified `ClientApi<T, R>` interface with standard methods:
+Public integrations should use entities and facades (for example, `Device`):
 
 ```java
-// Same methods for Orders, Management, Media clients!
-ordersClient.create(order)        // Create new order
-ordersClient.get(orderId)         // Retrieve order
-ordersClient.update(orderId, order)  // Update order
-ordersClient.delete(orderId)      // Delete order
-
-// Management API uses same interface
-managementClient.create(device)
-managementClient.get(deviceId)
-managementClient.update(deviceId, device)
-managementClient.delete(deviceId)
+Device device = Device.of(client, deviceId);
+device.orders().apply(order);
+device.orders().get(orderId);
+device.orders().update(orderId, order);
+device.orders().delete(orderId);
 ```
 
 Benefits:
-- **Consistency**: Same API pattern across all SDK clients
-- **Learnability**: Learn once, use everywhere
-- **Extensibility**: New APIs follow the same pattern
+- **Consistency**: One execution model across APIs
+- **Composability**: Works naturally with `map/flatMap/match`
+- **Extensibility**: New operations fit existing flow without expanding client surface
 
 ### Result<T> Pattern
 
@@ -193,7 +189,8 @@ All API operations return `Result<T>` which can be:
 - `ValidationFailure<T>` - Validation error with multiple error messages
 
 ```java
-var result = ordersClient.get(id);
+var device = Device.of(client, "dev-1");
+var result = device.orders().get(id);
 
 // Pattern matching
 result.match(
@@ -204,8 +201,8 @@ result.match(
 
 // Or use flatMap for chaining
 var cmd = new RebootCommand.Builder().delay(5).build();
-Result.success(new Order.Builder().deviceId("dev-1").command(cmd).build())
-      .flatMap(order -> ordersClient.create(order))
+Result.success(new Order.Builder().command(cmd).build())
+    .flatMap(order -> device.orders().apply(order))
       .map(response -> "Order " + response.getId() + " created")
       .getOrElse("Failed to create order");
 ```
@@ -218,8 +215,7 @@ All models use fluent builders for construction:
 var order = new Order.Builder()
     .id(id)
     .deviceId("device-001")
-    .command("reboot")
-    .payload(payload)
+    .command(new RebootCommand.Builder().delay(10).build())
     .build();
 ```
 
@@ -231,14 +227,14 @@ var order = new Order.Builder()
 @Configuration
 public class V3SdkConfiguration {
     @Bean
-    public OrdersClient ordersClient(
-            @Value("${v3.client-id}") String clientId,
-            @Value("${v3.client-secret}") String clientSecret,
+    public V3Client v3Client(
+            @Value("${v3.tenant}") String tenant,
+            @Value("${v3.secret}") String secret,
             @Value("${v3.environment:PRODUCTION}") String environment) {
         
-        return OrdersClientFactory.create(
-            clientId,
-            clientSecret,
+        return V3ClientFactory.create(
+            tenant,
+            secret,
             V3Environment.valueOf(environment));
     }
 }
@@ -253,9 +249,9 @@ Similar dependency injection configuration using `@Factory` and `@Singleton` ann
 No Spring required - just instantiate directly:
 
 ```java
-var client = OrdersClientFactory.create(
-    clientId,
-    clientSecret,
+var client = V3ClientFactory.create(
+    tenant,
+    secret,
     V3Environment.PRODUCTION);
 ```
 
@@ -271,26 +267,21 @@ See [docs/TESTING.md](docs/TESTING.md) for testing strategy.
 
 ## SDK Clients
 
-The SDK provides the following API clients, all implementing the generic `ClientApi` interface:
+The SDK provides typed operations for each API module, all executed through `V3Client.apply(...)`.
 
 ### Orders API
 
 Create, retrieve, and manage orders with typed commands:
 
 ```java
-// Create with type-safe command
+// Create with type-safe command through public Device API
 var cmd = new RebootCommand.Builder().delay(10).build();
-var order = new Order.Builder().deviceId("dev-001").command(cmd).build();
-ordersClient.create(order);  // Generic create() method
-
-// Get order
-ordersClient.get(orderId);
-
-// Update order  
-ordersClient.update(orderId, order);
-
-// Delete order
-ordersClient.delete(orderId);
+var order = new Order.Builder().command(cmd).build();
+var device = Device.of(client, "dev-001");
+device.orders().apply(order);
+device.orders().get(orderId);
+device.orders().update(orderId, order);
+device.orders().delete(orderId);
 ```
 
 Available typed commands:
@@ -315,16 +306,15 @@ Available typed commands:
 
 ## Configuration
 
-Create a configuration object for SDK-wide settings:
+Create your client from tenant, secret, and environment:
 
 ```java
-var options = new V3SdkOptions.Builder()
-    .clientId(id)
-    .clientSecret(secret)
-    .environment("production")
-    .timeoutSeconds(30)
-    .maxRetries(3)
-    .build();
+var client = V3ClientFactory.create(
+    System.getenv("V3_TENANT"),
+    System.getenv("V3_SECRET"),
+    V3Environment.PRODUCTION,
+    30
+);
 ```
 
 ## Performance Notes

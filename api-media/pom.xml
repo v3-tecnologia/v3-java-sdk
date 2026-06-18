@@ -5,7 +5,7 @@
                              http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.v3.sdk</groupId>
+        <groupId>br.com.v3.sdk</groupId>
         <artifactId>v3-java-sdk-parent</artifactId>
         <version>1.0.0</version>
     </parent>
@@ -17,11 +17,11 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.v3.sdk</groupId>
+            <groupId>br.com.v3.sdk</groupId>
             <artifactId>v3-sdk-core</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.v3.sdk</groupId>
+            <groupId>br.com.v3.sdk</groupId>
             <artifactId>v3-sdk-http</artifactId>
         </dependency>
         <dependency>

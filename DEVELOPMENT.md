@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Java 11 or later (for development; code is compatible with Java 8)
+- Java 11 or later
 - Maven 3.6.0 or later
 - Git
 
@@ -33,8 +33,9 @@ v3-java-sdk/
 ├── api-orders/               # Orders API implementation
 ├── api-management/           # Management API (scaffold)
 ├── api-media/                # Media API (scaffold)
+├── api-public/               # Public entity-first SDK module
 ├── examples/
-│   └── orders-console-direct-client/    # Direct usage example
+│   └── orders-example/       # Direct usage example
 ├── docs/
 │   ├── ARCHITECTURE.md       # Detailed architecture
 │   ├── GUIDE.md              # API usage guide
@@ -67,15 +68,15 @@ mvn clean package -DskipTests
 export V3_CLIENT_ID=your_client_id
 export V3_CLIENT_SECRET=your_client_secret
 
-mvn -pl examples/orders-console-direct-client clean compile exec:java
+mvn -pl examples/orders-example clean compile exec:java
 ```
 
 ## Coding Guidelines
 
 ### Java Version
-- Write code compatible with Java 8+ runtime
-- Compile with `-release 8` flag
-- Use Java 11 features in implementation (var, modules, etc.)
+- Write code compatible with Java 11+ runtime
+- Compile with `-release 11` flag
+- Use Java 11 features in implementation (var, java.net.http, etc.)
 
 ### Style & Standards
 - Follow Oracle Java Style Guide
@@ -116,10 +117,14 @@ mvn -pl examples/orders-console-direct-client clean compile exec:java
 - Token caching and refresh logic
 
 ### api-orders
-- OrdersClient interface
-- DefaultOrdersClient implementation
+- OrdersOperations typed operation builders
 - Order and OrderResponse domain models
-- OrdersClientFactory builder
+- Command models and builders for order payloads
+
+### api-public
+- Public entity-first API (Device, Driver, Fleet, Team)
+- CreateOrderOptions and public-facing convenience methods
+- Delegation layer over internal api-orders/api-management modules
 
 ### examples
 - Demonstrates direct client usage
@@ -133,10 +138,10 @@ mvn -pl examples/orders-console-direct-client clean compile exec:java
 
 1. Create new folder: `api-{name}/`
 2. Create `pom.xml` with dependencies on core, http, auth
-3. Define Client interface in `src/main/java/com/v3/sdk/api/{name}/`
-4. Implement Default{Name}Client
+3. Define operation builders in `src/main/java/br/com/v3/sdk/api/{name}/`
+4. Define typed models and request/response objects
 5. Create domain models in `models/` subfolder
-6. Add factory class: `{Name}ClientFactory`
+6. Add provider wiring only if the module introduces new transport requirements
 7. Add module to parent `pom.xml`
 
 ### Adding Domain Models
@@ -189,7 +194,7 @@ Future profiles may include:
 ### Manual test
 ```bash
 mvn clean compile -pl core
-mvn exec:java -Dexec.mainClass="com.v3.sdk.examples.OrdersConsoleApp"
+mvn exec:java -Dexec.mainClass="br.com.v3.sdk.examples.App"
 ```
 
 ## Git Workflow

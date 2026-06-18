@@ -7,7 +7,7 @@ This guide shows how to add new typed commands to the V3 Java SDK.
 Every command should follow this pattern:
 
 ```java
-package com.v3.sdk.api.orders.commands;
+package br.com.v3.sdk.api.orders.commands;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -83,7 +83,7 @@ Let's walk through adding a command to delete WiFi:
 ### 1. Create the Command Class
 
 ```java
-package com.v3.sdk.api.orders.commands;
+package br.com.v3.sdk.api.orders.commands;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -168,11 +168,11 @@ var deleteWifi = new DeleteWifiCommand.Builder()
     .build();
 
 var order = new Order.Builder()
-    .deviceId("device-001")
     .command(deleteWifi)
     .build();
 
-ordersClient.create(order);
+Device device = Device.of(client, "device-001");
+device.orders().apply(order);
 ```
 
 ## Pattern Guidelines
@@ -268,11 +268,9 @@ public void testCommandSerialization() throws IOException {
 public void testOrderWithCommand() {
     var cmd = new DeleteWifiCommand.Builder().ssid("Net").build();
     var order = new Order.Builder()
-        .deviceId("dev-001")
         .command(cmd)
         .build();
-    
-    assertEquals("dev-001", order.getDeviceId());
+
     assertEquals(cmd, order.getCommand());
     assertEquals("DELETE_WIFI", order.getCommand().getType());
 }
@@ -280,8 +278,8 @@ public void testOrderWithCommand() {
 
 ## File Locations
 
-- **New command files**: Place in `api-orders/src/main/java/com/v3/sdk/api/orders/commands/`
-- **Tests**: Place in `api-orders/src/test/java/com/v3/sdk/api/orders/commands/`
+- **New command files**: Place in `api-orders/src/main/java/br/com/v3/sdk/api/orders/commands/`
+- **Tests**: Place in `api-orders/src/test/java/br/com/v3/sdk/api/orders/commands/`
 - **Documentation**: Update [GUIDE.md](../docs/GUIDE.md) with usage examples
 
 ## Available Commands
@@ -310,11 +308,11 @@ Once created, your command integrates seamlessly with the Order builder:
 ```java
 // Works for any command type!
 var order = new Order.Builder()
-    .deviceId("dev-001")
     .command(new YourNewCommand.Builder()...build())
     .build();
 
-ordersClient.create(order);
+Device device = Device.of(client, "dev-001");
+device.orders().apply(order);
 ```
 
 ## Backwards Compatibility
@@ -327,9 +325,16 @@ Commands do NOT affect backwards compatibility since:
 ## Questions?
 
 See the existing command implementations:
-- [RebootCommand.java](../../api-orders/src/main/java/com/v3/sdk/api/orders/commands/RebootCommand.java)
-- [ConfigAudioCommand.java](../../api-orders/src/main/java/com/v3/sdk/api/orders/commands/ConfigAudioCommand.java)
-- [AddWifiCommand.java](../../api-orders/src/main/java/com/v3/sdk/api/orders/commands/AddWifiCommand.java)
+- [RebootCommand.java](../../api-orders/src/main/java/br/com/v3/sdk/api/orders/commands/RebootCommand.java)
+- [ConfigAudioCommand.java](../../api-orders/src/main/java/br/com/v3/sdk/api/orders/commands/ConfigAudioCommand.java)
+- [AddWifiCommand.java](../../api-orders/src/main/java/br/com/v3/sdk/api/orders/commands/AddWifiCommand.java)
+
+Use the public entity API for command execution in consumers:
+
+```java
+Device device = Device.of(client, "device-001");
+device.orders().apply(order);
+```
 
 ---
 

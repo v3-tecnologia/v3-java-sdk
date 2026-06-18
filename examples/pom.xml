@@ -5,7 +5,7 @@
                              http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.v3.sdk</groupId>
+        <groupId>br.com.v3.sdk</groupId>
         <artifactId>v3-java-sdk-parent</artifactId>
         <version>1.0.0</version>
     </parent>
@@ -16,6 +16,6 @@
     <description>Example applications demonstrating V3 SDK usage</description>
 
     <modules>
-        <module>orders-console-direct-client</module>
+        <module>orders-example</module>
     </modules>
 </project>
