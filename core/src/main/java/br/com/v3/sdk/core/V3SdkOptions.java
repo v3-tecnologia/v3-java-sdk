@@ -45,7 +45,7 @@ public class V3SdkOptions {
     public static class Builder {
         private String clientId;
         private String clientSecret;
-        private String environment = "production";
+        private String environment = "sandbox";
         private int timeoutSeconds = 30;
         private int maxRetries = 3;
 
